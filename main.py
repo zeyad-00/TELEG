@@ -13,16 +13,9 @@ import psycopg2
 
 load_dotenv()
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
-REGION_NAME = os.getenv("REGION_NAME", "us-east-1")
-AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID")
-AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY")
 TELEGRAM_API = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}"
 
-DB_HOST = os.getenv("DB_HOST")
-DB_PORT = os.getenv("DB_PORT")
-DB_NAME = os.getenv("DB_NAME")
-DB_USER = os.getenv("DB_USER")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
+
 
 app = Flask(__name__)
 user_data_store = {}  # to keep track of leads
@@ -35,9 +28,6 @@ def send_to_claude(message):
     try:
         bedrock = boto3.client(
             service_name='bedrock-runtime',
-            region_name=REGION_NAME,
-            aws_access_key_id=AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=AWS_SECRET_ACCESS_KEY
         )
 
         body = {
@@ -61,7 +51,7 @@ def send_to_claude(message):
 
     except Exception as e:
         print("Claude error:", e)
-        return "حصل خطأ في الاتصال بـ Niva، جرّب تاني بعد شوية 🙏"
+        return "حصل خطأ"
 
 def reply(chat_id, text):
     if not isinstance(text, str):
@@ -93,14 +83,12 @@ def send_message():
     try:
         data = request.json
 
-        # TELEGRAM_TOKEN = data.get("TELEGRAM_TOKEN")
         agent_id = data.get("agent_id")
 
-        # ❗ تحقق إن الـ agent_id موجود
+       
         if not agent_id:
             return jsonify({"error": "agent_id is required"}), 400
-
-        # 🔁 جلب بيانات الوكيل من قاعدة البيانات
+            
         conn = get_db_connection()
         cursor = conn.cursor()
         cursor.execute("""
@@ -116,7 +104,7 @@ def send_message():
 
         llm, temp, role, background_info, additional_info, agent_name = row
 
-        # 📦 بناء البرومبت
+        
         prompt = f"Role: {role}\nBackground Info: {background_info}\nAdditional Info: {additional_info}\nAgent: {agent_name}"
 
         # 🧠 إرسال للـ LLM
@@ -214,4 +202,5 @@ def webhook():
 
 if __name__ == "__main__":
     print("🚀 Flask is running on http://localhost:5000")
+
     app.run(host="0.0.0.0", port=5000)
